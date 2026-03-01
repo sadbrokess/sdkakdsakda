@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PayBot</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c10;
+  --card: #111318;
+  --card2: #161820;
+  --border: rgba(255,255,255,0.07);
+  --accent: #4fc3f7;
+  --accent2: #00e5ff;
+  --gold: #ffd54f;
+  --green: #69f0ae;
+  --red: #ff5252;
+  --text: #e8eaf0;
+  --muted: #5a6070;
+  --muted2: #8892a4;
+  --glow: rgba(79,195,247,0.2);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: 'Manrope', sans-serif;
+  color: var(--text);
+  user-select: none;
+}
+
+/* ══════════════════════════════════════
+   APP SHELL
+══════════════════════════════════════ */
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Ambient glow background */
+.ambient {
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+}
+.amb1 {
+  top: -150px; left: -100px;
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(79,195,247,0.07) 0%, transparent 70%);
+}
+.amb2 {
+  bottom: 50px; right: -100px;
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(69,90,255,0.06) 0%, transparent 70%);
+}
+
+/* ══════════════════════════════════════
+   PAGES
+══════════════════════════════════════ */
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  overflow: hidden;
+}
+.page.active {
+  opacity: 1;
+  pointer-events: all;
+  transform: translateY(0);
+}
+
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 16px 100px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroll-area::-webkit-scrollbar { display: none; }
+
+/* ══════════════════════════════════════
+   BOTTOM NAV
+══════════════════════════════════════ */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(10,12,16,0.95);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+}
+
+.nav-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 5px;
+}
+
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 6px;
+  border-radius: 13px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Manrope', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  transition: all 0.2s ease;
+}
+.nav-btn .ni { font-size: 20px; transition: transform 0.2s ease; }
+.nav-btn.active {
+  background: rgba(79,195,247,0.12);
+  color: var(--accent);
+  border: 1px solid rgba(79,195,247,0.2);
+}
+.nav-btn.active .ni { transform: scale(1.15); }
+.nav-btn:active { transform: scale(0.95); }
+
+/* ══════════════════════════════════════
+   SECTION HEADER
+══════════════════════════════════════ */
+.page-header {
+  padding: 16px 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.page-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.page-sub {
+  font-size: 12px;
+  color: var(--muted2);
+  margin-top: 2px;
+}
+
+/* ══════════════════════════════════════
+   CARDS (UI)
+══════════════════════════════════════ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.card + .card { margin-top: 12px; }
+
+/* ══════════════════════════════════════
+   HOME PAGE
+══════════════════════════════════════ */
+
+/* Hero Banner */
+.hero-banner {
+  height: 200px;
+  background: linear-gradient(145deg, #0c1e30 0%, #0a2e48 50%, #0c1e30 100%);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hero-banner::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 120%, rgba(79,195,247,0.2) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 20% 20%, rgba(0,229,255,0.08) 0%, transparent 60%);
+}
+
+/* Floating bank cards */
+.fc-wrap { position: absolute; inset: 0; pointer-events: none; }
+.fc {
+  position: absolute;
+  width: 110px; height: 70px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.12);
+  display: flex; flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+.fc::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 60%);
+}
+.fc-1 {
+  top: 18px; left: 10px;
+  transform: rotate(-16deg);
+  background: linear-gradient(135deg, rgba(79,195,247,0.25) 0%, rgba(0,80,160,0.4) 100%);
+  animation: fc1 4s ease-in-out infinite;
+}
+.fc-2 {
+  top: 22px; right: 10px;
+  transform: rotate(13deg);
+  background: linear-gradient(135deg, rgba(69,90,255,0.3) 0%, rgba(0,40,140,0.4) 100%);
+  animation: fc2 5s ease-in-out infinite;
+}
+.fc-3 {
+  bottom: 18px; left: 35%;
+  transform: rotate(-6deg);
+  background: linear-gradient(135deg, rgba(105,240,174,0.2) 0%, rgba(0,80,60,0.3) 100%);
+  animation: fc3 3.5s ease-in-out infinite;
+  width: 100px; height: 64px;
+}
+@keyframes fc1 { 0%,100%{transform:rotate(-16deg) translateY(0)} 50%{transform:rotate(-16deg) translateY(-9px)} }
+@keyframes fc2 { 0%,100%{transform:rotate(13deg) translateY(0)} 50%{transform:rotate(13deg) translateY(-11px)} }
+@keyframes fc3 { 0%,100%{transform:rotate(-6deg) translateY(0)} 50%{transform:rotate(-6deg) translateY(-7px)} }
+
+.fc-chip {
+  width: 24px; height: 18px;
+  background: linear-gradient(135deg, #ffd54f, #ffb300);
+  border-radius: 4px; opacity: 0.85;
+}
+.fc-logo {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 9px; font-weight: 700;
+  color: rgba(255,255,255,0.55);
+  text-align: right;
+}
+
+/* Center hero content */
+.hero-center {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 10px;
+}
+.hero-avatar {
+  width: 76px; height: 76px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent2), var(--accent), #3a7bd5, var(--accent2));
+  padding: 2px;
+  animation: spin 10s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hero-avatar-inner {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: #0a1628;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  animation: spin 10s linear infinite reverse;
+}
+.hero-badge {
+  background: rgba(79,195,247,0.15);
+  border: 1px solid rgba(79,195,247,0.35);
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-size: 11px; font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Hero stats bar */
+.hero-stats {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  background: var(--card);
+}
+.hstat {
+  padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.hstat:last-child { text-align: right; }
+.hstat-label {
+  font-size: 10px; font-weight: 700;
+  color: var(--muted2);
+  text-transform: uppercase; letter-spacing: 0.7px;
+  display: flex; align-items: center; gap: 5px;
+}
+.hstat:last-child .hstat-label { justify-content: flex-end; }
+.hstat-label-dot { color: var(--accent); font-size: 12px; }
+.hstat-val {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 24px; font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+.hstat-cur { font-size: 13px; color: var(--muted2); font-family: 'Manrope', sans-serif; font-weight: 600; }
+.divider-v { width: 1px; background: var(--border); }
+
+/* Send money button */
+.send-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: linear-gradient(135deg, #1a7fbb, #0d5a8a);
+  border: 1px solid rgba(79,195,247,0.3);
+  border-radius: 16px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-top: 12px;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 14px; font-weight: 700;
+  color: #fff;
+  box-shadow: 0 8px 32px rgba(79,195,247,0.15);
+  position: relative;
+  overflow: hidden;
+}
+.send-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 60%);
+}
+.send-btn:active { transform: scale(0.97); box-shadow: 0 4px 16px rgba(79,195,247,0.1); }
+
+/* Quick stats row */
+.qstats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.qstat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.qstat-icon {
+  font-size: 20px;
+  width: 38px; height: 38px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.qstat-label { font-size: 11px; color: var(--muted2); font-weight: 600; }
+.qstat-val {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 16px; font-weight: 700;
+  color: var(--text);
+}
+
+/* Recent txs on home */
+.section-label {
+  font-size: 11px; font-weight: 700;
+  color: var(--muted2);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin: 18px 0 10px;
+}
+
+/* ══════════════════════════════════════
+   SEND PAGE
+══════════════════════════════════════ */
+.bank-cards-list {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.bank-card-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex; align-items: center; gap: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.bank-card-item::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(79,195,247,0.05) 0%, transparent 60%);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.bank-card-item:hover::before, .bank-card-item.selected::before { opacity: 1; }
+.bank-card-item.selected {
+  border-color: rgba(79,195,247,0.5);
+  background: rgba(79,195,247,0.08);
+}
+.bank-card-item:active { transform: scale(0.98); }
+
+.bank-card-visual {
+  width: 56px; height: 38px;
+  border-radius: 8px;
+  display: flex; flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 8px;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+.bank-card-visual::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+  border-radius: 8px;
+}
+.bv-chip { width: 14px; height: 11px; background: linear-gradient(135deg, #ffd54f, #ffb300); border-radius: 2px; }
+.bv-logo { font-family: 'Unbounded', sans-serif; font-size: 7px; font-weight: 700; color: rgba(255,255,255,0.7); text-align: right; }
+
+.bank-card-info { flex: 1; }
+.bank-card-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.bank-card-num { font-size: 12px; color: var(--muted2); margin-top: 2px; font-family: 'Unbounded', sans-serif; letter-spacing: 1px; }
+.bank-card-bank { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.bank-card-check {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.bank-card-item.selected .bank-card-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #000;
+}
+
+/* Amount input */
+.amount-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  margin-top: 12px;
+}
+.amount-label { font-size: 12px; color: var(--muted2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; }
+.amount-input-wrap {
+  display: flex; align-items: center;
+  background: rgba(255,255,255,0.04);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  gap: 10px;
+  transition: border-color 0.2s;
+}
+.amount-input-wrap:focus-within { border-color: rgba(79,195,247,0.5); }
+.amount-cur {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 22px; font-weight: 800;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.amount-input {
+  flex: 1; border: none; background: transparent;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 28px; font-weight: 800;
+  color: var(--text); outline: none;
+  width: 100%;
+  caret-color: var(--accent);
+}
+.amount-input::placeholder { color: var(--muted); }
+
+/* Quick amount chips */
+.quick-amounts {
+  display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+}
+.qa-chip {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 12px; font-weight: 700;
+  color: var(--muted2);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.qa-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,195,247,0.08); }
+.qa-chip:active { transform: scale(0.95); }
+
+/* Confirm button */
+.confirm-btn {
+  background: linear-gradient(135deg, #1a7fbb, #0d5a8a);
+  border: 1px solid rgba(79,195,247,0.3);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 14px; font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 12px;
+  box-shadow: 0 8px 24px rgba(79,195,247,0.15);
+}
+.confirm-btn:active { transform: scale(0.97); }
+.confirm-btn.disabled { opacity: 0.4; pointer-events: none; }
+
+/* ══════════════════════════════════════
+   CONFIRM MODAL
+══════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: flex-end;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.modal-overlay.show { opacity: 1; pointer-events: all; }
+.modal-sheet {
+  width: 100%;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 28px 28px 0 0;
+  padding: 12px 20px 40px;
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
+}
+.modal-overlay.show .modal-sheet { transform: translateY(0); }
+.modal-handle {
+  width: 40px; height: 4px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+.modal-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 17px; font-weight: 700;
+  text-align: center; margin-bottom: 20px;
+}
+.modal-card-preview {
+  background: linear-gradient(135deg, #0d2137, #0a3352);
+  border-radius: 18px; padding: 20px;
+  margin-bottom: 16px; position: relative; overflow: hidden;
+}
+.modal-card-preview::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(79,195,247,0.1) 0%, transparent 60%);
+}
+.mcp-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.mcp-chip { width: 30px; height: 22px; background: linear-gradient(135deg,#ffd54f,#ffb300); border-radius: 4px; }
+.mcp-logo { font-family:'Unbounded',sans-serif; font-size:10px; font-weight:700; color:rgba(255,255,255,0.5); }
+.mcp-num { font-family:'Unbounded',sans-serif; font-size:14px; font-weight:700; color:rgba(255,255,255,0.8); letter-spacing:2px; margin-top:16px; }
+.mcp-bottom { display:flex; justify-content:space-between; align-items:flex-end; margin-top:12px; }
+.mcp-name { font-size:12px; color:rgba(255,255,255,0.5); }
+.mcp-bank { font-size:12px; color:rgba(255,255,255,0.5); }
+
+.modal-row {
+  display: flex; justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.modal-row:last-of-type { border-bottom: none; }
+.modal-row-key { color: var(--muted2); }
+.modal-row-val { font-weight: 700; color: var(--text); }
+.modal-row-val.big {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 18px; color: var(--accent);
+}
+
+.modal-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 16px; }
+.modal-cancel {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px;
+  text-align: center; cursor: pointer;
+  font-weight: 700; font-size: 14px; color: var(--muted2);
+  transition: all 0.2s;
+}
+.modal-cancel:active { transform: scale(0.97); }
+.modal-confirm {
+  background: linear-gradient(135deg, #1a7fbb, #0d5a8a);
+  border: 1px solid rgba(79,195,247,0.3);
+  border-radius: 14px; padding: 14px;
+  text-align: center; cursor: pointer;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 700; color: #fff;
+  transition: all 0.2s;
+  box-shadow: 0 6px 20px rgba(79,195,247,0.2);
+}
+.modal-confirm:active { transform: scale(0.97); }
+
+/* Success screen */
+.success-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s ease;
+  padding: 32px;
+}
+.success-overlay.show { opacity: 1; pointer-events: all; }
+.success-icon {
+  width: 88px; height: 88px;
+  border-radius: 50%;
+  background: rgba(105,240,174,0.1);
+  border: 2px solid var(--green);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 40px;
+  animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes popIn { from{transform:scale(0)} to{transform:scale(1)} }
+.success-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 22px; font-weight: 800;
+  color: var(--green); text-align: center;
+}
+.success-sub { font-size: 14px; color: var(--muted2); text-align: center; line-height: 1.5; }
+.success-amount {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 36px; font-weight: 900;
+  color: var(--text);
+}
+.success-back {
+  background: rgba(105,240,174,0.1);
+  border: 1px solid rgba(105,240,174,0.3);
+  border-radius: 16px; padding: 14px 32px;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 700;
+  color: var(--green); cursor: pointer;
+  transition: all 0.2s; margin-top: 8px;
+}
+.success-back:active { transform: scale(0.97); }
+
+/* ══════════════════════════════════════
+   PROFILE PAGE
+══════════════════════════════════════ */
+.profile-hero {
+  background: linear-gradient(145deg, #0c1e30, #0a2a40);
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+}
+.profile-hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 120%, rgba(79,195,247,0.15) 0%, transparent 70%);
+}
+.ph-top {
+  padding: 24px 20px 16px;
+  display: flex; align-items: center; gap: 16px;
+  position: relative; z-index: 1;
+}
+.ph-avatar {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent2), var(--accent), #3a7bd5, var(--accent2));
+  padding: 2px; flex-shrink: 0;
+  animation: spin 10s linear infinite;
+}
+.ph-avatar-inner {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: #0a1628;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+  animation: spin 10s linear infinite reverse;
+}
+.ph-name {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 16px; font-weight: 700;
+}
+.ph-user { font-size: 13px; color: var(--muted2); margin-top: 3px; }
+.ph-id { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: 'Unbounded', sans-serif; }
+.ph-since {
+  position: absolute; top: 16px; right: 16px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 4px 10px;
+  font-size: 10px; color: var(--muted2); font-weight: 700;
+  z-index: 1;
+}
+
+.ph-stats {
+  display: grid; grid-template-columns: 1fr 1px 1fr 1px 1fr;
+  border-top: 1px solid var(--border);
+  position: relative; z-index: 1;
+}
+.ph-stat {
+  padding: 14px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.ph-stat-val {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 15px; font-weight: 800; color: var(--text);
+}
+.ph-stat-val.g { color: var(--green); }
+.ph-stat-val.a { color: var(--accent); }
+.ph-stat-val.gold { color: var(--gold); }
+.ph-stat-label { font-size: 9px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; }
+
+/* Profile detail rows */
+.detail-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.detail-row {
+  display: flex; align-items: center;
+  padding: 14px 16px; gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.detail-row:last-child { border-bottom: none; }
+.dr-icon {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.dr-info { flex: 1; }
+.dr-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.dr-val { font-size: 14px; font-weight: 700; color: var(--text); margin-top: 2px; }
+.dr-val.acc { color: var(--accent); }
+.dr-val.gld { color: var(--gold); }
+
+/* Empty state */
+.empty-state {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px; padding: 14px 16px;
+  font-size: 13px; color: var(--muted2);
+  display: flex; align-items: center; gap: 10px;
+}
+
+/* ══════════════════════════════════════
+   STATS PAGE
+══════════════════════════════════════ */
+.stats-hero {
+  background: linear-gradient(145deg, #0c1a2e, #0a2440);
+  border-radius: 20px; padding: 24px 20px;
+  position: relative; overflow: hidden;
+  margin-bottom: 12px;
+}
+.stats-hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 50% at 50% 130%, rgba(79,195,247,0.12) 0%, transparent 70%);
+}
+.sh-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 700;
+  color: var(--muted2); text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 8px; position: relative;
+}
+.sh-amount {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 36px; font-weight: 900;
+  color: var(--text); position: relative;
+}
+.sh-amount span { color: var(--accent); font-size: 22px; }
+.sh-row {
+  display: flex; gap: 16px; margin-top: 20px; position: relative;
+}
+.sh-stat {
+  flex: 1; background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px;
+}
+.sh-stat-v {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 18px; font-weight: 800; color: var(--text);
+}
+.sh-stat-l { font-size: 11px; color: var(--muted2); margin-top: 4px; font-weight: 600; }
+
+/* Top users */
+.top-user {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 8px; position: relative; overflow: hidden;
+}
+.top-user::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px;
+}
+.top-user.r1::before { background: var(--gold); }
+.top-user.r2::before { background: var(--muted2); }
+.top-user.r3::before { background: #cd7f32; }
+.tu-medal { font-size: 22px; flex-shrink: 0; }
+.tu-name { flex: 1; font-size: 13px; font-weight: 700; color: var(--text); }
+.tu-id { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.tu-amount {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 800; color: var(--green);
+}
+
+/* TX item */
+.tx-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px; padding: 12px 14px;
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 8px;
+  transition: all 0.2s;
+}
+.tx-ico {
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  background: rgba(79,195,247,0.1);
+  border: 1px solid rgba(79,195,247,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.tx-info { flex: 1; }
+.tx-card-n { font-size: 13px; font-weight: 700; color: var(--text); }
+.tx-user-n { font-size: 11px; color: var(--muted2); margin-top: 2px; }
+.tx-date { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.tx-amt {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 800; color: var(--green);
+}
+
+/* ══════════════════════════════════════
+   ADMIN PAGE
+══════════════════════════════════════ */
+.admin-card-item {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; padding: 16px;
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 10px; position: relative; overflow: hidden;
+}
+.admin-card-item::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(to bottom, var(--accent), #0066cc);
+}
+.aci-visual {
+  width: 52px; height: 36px; border-radius: 8px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 5px 7px; flex-shrink: 0;
+  overflow: hidden; position: relative;
+}
+.aci-visual::after {
+  content: ''; position: absolute; inset: 0; border-radius: 8px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+}
+.aci-info { flex: 1; }
+.aci-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.aci-num { font-size: 11px; color: var(--muted2); font-family: 'Unbounded', sans-serif; letter-spacing: 1px; margin-top: 2px; }
+.aci-bank { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.aci-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.aci-btn {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; cursor: pointer;
+  transition: all 0.2s;
+}
+.aci-btn:hover { background: rgba(255,255,255,0.1); }
+.aci-btn.del { border-color: rgba(255,82,82,0.3); }
+.aci-btn.del:hover { background: rgba(255,82,82,0.15); }
+.aci-btn:active { transform: scale(0.9); }
+
+/* Add card form */
+.add-card-form {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 20px; margin-bottom: 12px;
+}
+.form-label {
+  font-size: 11px; color: var(--muted2); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;
+}
+.form-input {
+  width: 100%; background: rgba(255,255,255,0.04);
+  border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 12px 14px; color: var(--text);
+  font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 600;
+  outline: none; margin-bottom: 12px;
+  transition: border-color 0.2s;
+}
+.form-input:focus { border-color: rgba(79,195,247,0.5); }
+.form-input::placeholder { color: var(--muted); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.add-btn {
+  width: 100%; background: linear-gradient(135deg,#1a7fbb,#0d5a8a);
+  border: 1px solid rgba(79,195,247,0.3);
+  border-radius: 14px; padding: 14px;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 13px; font-weight: 700; color: #fff;
+  cursor: pointer; transition: all 0.2s;
+  box-shadow: 0 6px 20px rgba(79,195,247,0.15);
+}
+.add-btn:active { transform: scale(0.98); }
+
+/* Collapse toggle */
+.collapse-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; cursor: pointer; margin-bottom: 10px;
+  font-size: 13px; font-weight: 700; color: var(--text);
+  transition: all 0.2s;
+}
+.collapse-btn:active { transform: scale(0.98); }
+.collapse-arrow { transition: transform 0.2s; color: var(--muted2); }
+.collapse-btn.open .collapse-arrow { transform: rotate(180deg); }
+
+
+/* ══════════════════════════════════════
+   RECEIPT UPLOAD
+══════════════════════════════════════ */
+.receipt-section { margin: 14px 0 2px; }
+.receipt-label {
+  font-size: 11px; color: var(--muted2); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.req-badge {
+  background: rgba(255,82,82,0.15); border: 1px solid rgba(255,82,82,0.3);
+  border-radius: 6px; padding: 1px 6px;
+  font-size: 9px; color: var(--red); font-weight: 800; letter-spacing: 0.5px;
+}
+.receipt-drop {
+  border: 2px dashed rgba(255,255,255,0.12); border-radius: 16px;
+  padding: 20px 16px; text-align: center; cursor: pointer;
+  transition: all 0.2s ease; background: rgba(255,255,255,0.02);
+  position: relative; overflow: hidden;
+}
+.receipt-drop:hover, .receipt-drop.drag-over {
+  border-color: rgba(79,195,247,0.5); background: rgba(79,195,247,0.05);
+}
+.receipt-drop input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.rd-icon { font-size: 30px; margin-bottom: 8px; }
+.rd-title { font-size: 13px; font-weight: 700; color: var(--text); }
+.rd-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+.receipt-preview {
+  border: 1px solid rgba(105,240,174,0.3); border-radius: 16px;
+  padding: 12px 14px; background: rgba(105,240,174,0.05);
+  display: none; align-items: center; gap: 12px;
+}
+.receipt-preview.visible { display: flex; }
+.rp-thumb {
+  width: 48px; height: 48px; border-radius: 10px;
+  background: rgba(255,255,255,0.07);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; flex-shrink: 0; overflow: hidden;
+}
+.rp-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.rp-info { flex: 1; min-width: 0; }
+.rp-name { font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-size { font-size: 11px; color: var(--muted2); margin-top: 2px; }
+.rp-ok { font-size: 11px; color: var(--green); font-weight: 700; margin-top: 2px; }
+.rp-remove {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: rgba(255,82,82,0.1); border: 1px solid rgba(255,82,82,0.2);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 14px; flex-shrink: 0; transition: all 0.2s;
+}
+.rp-remove:hover { background: rgba(255,82,82,0.2); }
+
+.tx-receipt-btn {
+  font-size: 11px; color: var(--accent); font-weight: 700;
+  cursor: pointer; margin-top: 3px; display: inline-flex; align-items: center; gap: 3px;
+}
+
+.receipt-viewer {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(0,0,0,0.95);
+  display: flex; flex-direction: column;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+}
+.receipt-viewer.show { opacity: 1; pointer-events: all; }
+.rv-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.rv-title { font-family: 'Unbounded', sans-serif; font-size: 14px; font-weight: 700; }
+.rv-close {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 18px; transition: background 0.2s;
+}
+.rv-close:hover { background: rgba(255,255,255,0.15); }
+.rv-body {
+  flex: 1; overflow: auto;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.rv-body img { max-width: 100%; max-height: 100%; border-radius: 12px; object-fit: contain; }
+.rv-pdf-info {
+  text-align: center; color: var(--muted2);
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.rv-pdf-info .pdf-icon { font-size: 72px; }
+.rv-pdf-info .pdf-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.rv-pdf-info .pdf-note { font-size: 12px; }
+.rv-dl-btn {
+  background: rgba(79,195,247,0.1); border: 1px solid rgba(79,195,247,0.3);
+  border-radius: 12px; padding: 10px 24px;
+  font-family: 'Unbounded', sans-serif; font-size: 12px; font-weight: 700;
+  color: var(--accent); cursor: pointer; text-decoration: none; display: inline-block;
+  transition: all 0.2s;
+}
+.rv-dl-btn:hover { background: rgba(79,195,247,0.2); }
+
+
+/* ══════════════════════════════════════
+   REQUEST / STATUS SYSTEM
+══════════════════════════════════════ */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 8px; padding: 3px 9px;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.5px;
+  text-transform: uppercase; flex-shrink: 0;
+}
+.status-pending  { background: rgba(255,213,79,0.12); border: 1px solid rgba(255,213,79,0.3); color: var(--gold); }
+.status-approved { background: rgba(105,240,174,0.12); border: 1px solid rgba(105,240,174,0.3); color: var(--green); }
+.status-rejected { background: rgba(255,82,82,0.12); border: 1px solid rgba(255,82,82,0.3); color: var(--red); }
+
+/* Request card (user view) */
+.req-item {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; padding: 14px 16px;
+  margin-bottom: 10px; position: relative; overflow: hidden;
+  transition: all 0.2s;
+}
+.req-item::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+}
+.req-item.pending::before  { background: var(--gold); }
+.req-item.approved::before { background: var(--green); }
+.req-item.rejected::before { background: var(--red); }
+
+.req-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.req-amount { font-family: 'Unbounded', sans-serif; font-size: 18px; font-weight: 900; color: var(--text); }
+.req-card-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.req-card-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.req-card-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.req-card-num { font-size: 11px; color: var(--muted2); }
+.req-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.req-date { font-size: 11px; color: var(--muted); }
+.req-receipt-btn {
+  font-size: 11px; color: var(--accent); font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+}
+.req-reject-reason {
+  margin-top: 10px; padding: 8px 12px;
+  background: rgba(255,82,82,0.07); border: 1px solid rgba(255,82,82,0.2);
+  border-radius: 10px; font-size: 12px; color: var(--red);
+  display: flex; align-items: flex-start; gap: 6px;
+}
+
+/* Admin request card */
+.admin-req-item {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; overflow: hidden; margin-bottom: 10px;
+  position: relative;
+}
+.admin-req-item::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+}
+.admin-req-item.pending::before  { background: var(--gold); }
+.admin-req-item.approved::before { background: var(--green); }
+.admin-req-item.rejected::before { background: var(--red); }
+
+.ari-head {
+  padding: 14px 16px 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+.ari-user { font-size: 13px; font-weight: 700; color: var(--text); }
+.ari-uid { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ari-amount { font-family: 'Unbounded', sans-serif; font-size: 16px; font-weight: 900; color: var(--text); text-align: right; flex-shrink: 0; }
+.ari-card {
+  padding: 0 16px 10px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--muted2);
+}
+.ari-card strong { color: var(--text); font-weight: 700; }
+.ari-date { padding: 0 16px 10px; font-size: 11px; color: var(--muted); }
+.ari-actions {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--border);
+}
+.ari-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px; border-radius: 12px; cursor: pointer;
+  font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 800;
+  transition: all 0.2s; border: none;
+}
+.ari-btn:active { transform: scale(0.96); }
+.ari-approve {
+  background: rgba(105,240,174,0.12); border: 1px solid rgba(105,240,174,0.35);
+  color: var(--green);
+}
+.ari-approve:hover { background: rgba(105,240,174,0.22); }
+.ari-reject {
+  background: rgba(255,82,82,0.1); border: 1px solid rgba(255,82,82,0.3);
+  color: var(--red);
+}
+.ari-reject:hover { background: rgba(255,82,82,0.2); }
+.ari-done-label {
+  padding: 10px 14px 12px; border-top: 1px solid var(--border);
+  font-size: 12px; font-weight: 700; text-align: center;
+}
+.ari-done-label.approved { color: var(--green); }
+.ari-done-label.rejected { color: var(--red); }
+
+/* Reject reason input in modal */
+.reject-modal-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+  display: flex; align-items: flex-end;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s;
+}
+.reject-modal-overlay.show { opacity: 1; pointer-events: all; }
+.reject-sheet {
+  width: 100%; background: var(--card2);
+  border: 1px solid var(--border); border-radius: 24px 24px 0 0;
+  padding: 12px 20px 40px;
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.32,0.72,0,1);
+}
+.reject-modal-overlay.show .reject-sheet { transform: translateY(0); }
+.reject-handle { width: 40px; height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px; margin: 0 auto 18px; }
+.reject-title { font-family: 'Unbounded', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--red); }
+.reject-input {
+  width: 100%; background: rgba(255,255,255,0.05);
+  border: 1.5px solid rgba(255,82,82,0.3); border-radius: 12px;
+  padding: 12px 14px; color: var(--text);
+  font-family: 'Manrope', sans-serif; font-size: 14px; font-weight: 600;
+  outline: none; resize: none; height: 80px; margin-bottom: 12px;
+}
+.reject-input:focus { border-color: rgba(255,82,82,0.6); }
+.reject-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.reject-cancel {
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+  border-radius: 12px; padding: 13px; text-align: center;
+  font-weight: 700; font-size: 13px; color: var(--muted2); cursor: pointer;
+}
+.reject-submit {
+  background: rgba(255,82,82,0.15); border: 1px solid rgba(255,82,82,0.4);
+  border-radius: 12px; padding: 13px; text-align: center;
+  font-family: 'Unbounded', sans-serif; font-size: 12px; font-weight: 700;
+  color: var(--red); cursor: pointer; transition: all 0.2s;
+}
+.reject-submit:hover { background: rgba(255,82,82,0.25); }
+
+/* Pending count badge on nav */
+.nav-badge {
+  position: absolute; top: 6px; right: 12px;
+  background: var(--red); color: #fff;
+  border-radius: 8px; padding: 1px 5px;
+  font-size: 9px; font-weight: 900; line-height: 1.4;
+  min-width: 16px; text-align: center;
+}
+.nav-btn { position: relative; }
+
+/* Tabs inside admin */
+.admin-tabs {
+  display: grid; grid-template-columns: 1fr 1fr;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  border-radius: 14px; padding: 4px; gap: 4px; margin-bottom: 14px;
+}
+.admin-tab {
+  padding: 9px; text-align: center; border-radius: 10px;
+  font-size: 12px; font-weight: 700; color: var(--muted2);
+  cursor: pointer; transition: all 0.2s; position: relative;
+}
+.admin-tab.active {
+  background: var(--card2); color: var(--text);
+  border: 1px solid var(--border);
+}
+.admin-tab .tab-badge {
+  position: absolute; top: 4px; right: 8px;
+  background: var(--red); color: #fff;
+  border-radius: 6px; padding: 1px 5px;
+  font-size: 9px; font-weight: 900;
+}
+
+/* Notification toast */
+.toast {
+  position: fixed; top: 20px; left: 50%;
+  transform: translateX(-50%) translateY(-80px);
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 20px;
+  font-size: 13px; font-weight: 700; color: var(--text);
+  z-index: 500; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  white-space: nowrap; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+</style>
+</head>
+<body>
+
+<div class="ambient amb1"></div>
+<div class="ambient amb2"></div>
+
+<div id="app">
+
+  <!-- ══════════════════════════════════════
+       HOME PAGE
+  ══════════════════════════════════════ -->
+  <div class="page active" id="page-home">
+    <!-- Hero banner -->
+    <div class="hero-banner">
+      <div class="fc-wrap">
+        <div class="fc fc-1">
+          <div class="fc-chip"></div>
+          <div class="fc-logo">VISA</div>
+        </div>
+        <div class="fc fc-2">
+          <div class="fc-chip"></div>
+          <div class="fc-logo">MIR</div>
+        </div>
+        <div class="fc fc-3">
+          <div class="fc-chip"></div>
+          <div class="fc-logo">MC</div>
+        </div>
+      </div>
+      <div class="hero-center">
+        <div class="hero-avatar">
+          <div class="hero-avatar-inner">💳</div>
+        </div>
+        <div class="hero-badge">PayBot</div>
+      </div>
+    </div>
+
+    <!-- Hero stats -->
+    <div class="hero-stats">
+      <div class="hstat">
+        <div class="hstat-label"><span class="hstat-label-dot">₽</span> Сумма профитов</div>
+        <div class="hstat-val" id="h-total">0 <span class="hstat-cur">₽</span></div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="hstat" style="text-align:right">
+        <div class="hstat-label" style="justify-content:flex-end"><span class="hstat-label-dot">🔢</span> Кол-во</div>
+        <div class="hstat-val" id="h-count">0</div>
+      </div>
+    </div>
+
+    <div class="scroll-area">
+      <!-- Send button -->
+      <div class="send-btn" onclick="goPage('send')">
+        <span style="font-size:20px">💸</span>
+        Отправить деньги
+      </div>
+
+      <!-- Quick stats -->
+      <div class="qstats">
+        <div class="qstat">
+          <div class="qstat-icon">📈</div>
+          <div class="qstat-label">Средний</div>
+          <div class="qstat-val" id="h-avg">0 ₽</div>
+        </div>
+        <div class="qstat">
+          <div class="qstat-icon">🏆</div>
+          <div class="qstat-label">Рекорд</div>
+          <div class="qstat-val" id="h-record">0 ₽</div>
+        </div>
+      </div>
+
+      <!-- Recent transactions -->
+      <div class="section-label">Последние переводы</div>
+      <div id="home-txs"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       SEND PAGE
+  ══════════════════════════════════════ -->
+  <div class="page" id="page-send">
+    <div class="page-header">
+      <div>
+        <div class="page-title">💸 Перевод</div>
+        <div class="page-sub">Выберите карту и введите сумму</div>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="section-label" style="margin-top:4px">Карты для перевода</div>
+      <div class="bank-cards-list" id="cards-list"></div>
+
+      <div class="amount-section" id="amount-section" style="display:none">
+        <div class="amount-label">Сумма перевода</div>
+        <div class="amount-input-wrap">
+          <div class="amount-cur">₽</div>
+          <input class="amount-input" id="amount-input" type="number" placeholder="0" min="1" inputmode="numeric">
+        </div>
+        <div class="quick-amounts">
+          <div class="qa-chip" onclick="setAmount(500)">500</div>
+          <div class="qa-chip" onclick="setAmount(1000)">1 000</div>
+          <div class="qa-chip" onclick="setAmount(2500)">2 500</div>
+          <div class="qa-chip" onclick="setAmount(5000)">5 000</div>
+          <div class="qa-chip" onclick="setAmount(10000)">10 000</div>
+        </div>
+      </div>
+
+      <div class="confirm-btn disabled" id="confirm-btn" onclick="openConfirm()">
+        Подтвердить перевод ✓
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PROFILE PAGE
+  ══════════════════════════════════════ -->
+  <div class="page" id="page-profile">
+    <div class="scroll-area" style="padding-top: 20px">
+
+      <div class="profile-hero card">
+        <div class="ph-top">
+          <div class="ph-avatar"><div class="ph-avatar-inner">👤</div></div>
+          <div>
+            <div class="ph-name" id="pf-name">Пользователь</div>
+            <div class="ph-user" id="pf-user">@username</div>
+            <div class="ph-id" id="pf-id">ID: —</div>
+          </div>
+          <div class="ph-since" id="pf-since">с 01.03.2026</div>
+        </div>
+        <div class="ph-stats">
+          <div class="ph-stat">
+            <div class="ph-stat-val a" id="pf-total">0 ₽</div>
+            <div class="ph-stat-label">Отправлено</div>
+          </div>
+          <div class="divider-v"></div>
+          <div class="ph-stat">
+            <div class="ph-stat-val" id="pf-count">0</div>
+            <div class="ph-stat-label">Переводов</div>
+          </div>
+          <div class="divider-v"></div>
+          <div class="ph-stat">
+            <div class="ph-stat-val gold" id="pf-record">0 ₽</div>
+            <div class="ph-stat-label">Рекорд</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-card">
+        <div class="detail-row">
+          <div class="dr-icon">📈</div>
+          <div class="dr-info">
+            <div class="dr-label">Средний перевод</div>
+            <div class="dr-val acc" id="pf-avg">0 ₽</div>
+          </div>
+        </div>
+        <div class="detail-row">
+          <div class="dr-icon">🏆</div>
+          <div class="dr-info">
+            <div class="dr-label">Рекордный перевод</div>
+            <div class="dr-val gld" id="pf-record2">0 ₽</div>
+          </div>
+        </div>
+        <div class="detail-row">
+          <div class="dr-icon">📅</div>
+          <div class="dr-info">
+            <div class="dr-label">С нами с</div>
+            <div class="dr-val" id="pf-since2">01.03.2026</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:18px">Мои заявки</div>
+      <div id="profile-requests"></div>
+      <div class="section-label" style="margin-top:18px">Подтверждённые переводы</div>
+      <div id="profile-empty" class="empty-state">💬 Подтверждённых переводов пока нет.</div>
+      <div id="profile-txs"></div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STATS PAGE
+  ══════════════════════════════════════ -->
+  <div class="page" id="page-stats">
+    <div class="scroll-area" style="padding-top: 20px">
+
+      <div class="stats-hero">
+        <div class="sh-title">📊 Общая сумма переводов</div>
+        <div class="sh-amount" id="st-total">0 <span>₽</span></div>
+        <div class="sh-row">
+          <div class="sh-stat">
+            <div class="sh-stat-v" id="st-count">0</div>
+            <div class="sh-stat-l">Переводов</div>
+          </div>
+          <div class="sh-stat">
+            <div class="sh-stat-v" id="st-users">0</div>
+            <div class="sh-stat-l">Пользователей</div>
+          </div>
+          <div class="sh-stat">
+            <div class="sh-stat-v" id="st-avg">0 ₽</div>
+            <div class="sh-stat-l">Средний</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">🏆 Топ отправителей</div>
+      <div id="top-users"></div>
+
+      <div class="section-label">🕐 Последние переводы</div>
+      <div id="all-txs"></div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ADMIN PAGE
+  ══════════════════════════════════════ -->
+  <div class="page" id="page-admin">
+    <div class="page-header">
+      <div>
+        <div class="page-title">⚙️ Админ</div>
+        <div class="page-sub">Заявки и управление</div>
+      </div>
+    </div>
+    <div class="scroll-area">
+
+      <!-- Tabs -->
+      <div class="admin-tabs">
+        <div class="admin-tab active" id="atab-requests" onclick="switchAdminTab('requests')">
+          📋 Заявки
+          <span class="tab-badge" id="pending-badge" style="display:none">0</span>
+        </div>
+        <div class="admin-tab" id="atab-cards" onclick="switchAdminTab('cards')">
+          💳 Карты
+        </div>
+      </div>
+
+      <!-- REQUESTS TAB -->
+      <div id="admin-tab-requests">
+        <div id="admin-requests"></div>
+      </div>
+
+      <!-- CARDS TAB -->
+      <div id="admin-tab-cards" style="display:none">
+        <!-- Add card form -->
+        <div class="collapse-btn" id="add-collapse" onclick="toggleCollapse()">
+          <span>➕ Добавить карту</span>
+          <span class="collapse-arrow">▼</span>
+        </div>
+        <div id="add-form-wrap" style="display:none">
+          <div class="add-card-form">
+            <div class="form-label">Название карты</div>
+            <input class="form-input" id="f-name" placeholder="Основная">
+            <div class="form-label">Номер карты</div>
+            <input class="form-input" id="f-num" placeholder="4276 1234 5678 9012" inputmode="numeric">
+            <div class="form-grid">
+              <div>
+                <div class="form-label">Банк</div>
+                <input class="form-input" id="f-bank" placeholder="Сбербанк">
+              </div>
+              <div>
+                <div class="form-label">Тип</div>
+                <input class="form-input" id="f-type" placeholder="VISA">
+              </div>
+            </div>
+            <div class="form-label">Владелец</div>
+            <input class="form-input" id="f-owner" placeholder="Иван Иванов">
+            <button class="add-btn" onclick="addCard()">➕ Добавить карту</button>
+          </div>
+        </div>
+        <div class="section-label">Карты</div>
+        <div id="admin-cards"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       BOTTOM NAV
+  ══════════════════════════════════════ -->
+  <div class="bottom-nav">
+    <div class="nav-inner">
+      <button class="nav-btn active" onclick="goPage('home')" id="nav-home">
+        <span class="ni">🏠</span>Главная
+      </button>
+      <button class="nav-btn" onclick="goPage('send')" id="nav-send">
+        <span class="ni">💸</span>Перевод
+      </button>
+      <button class="nav-btn" onclick="goPage('profile')" id="nav-profile">
+        <span class="ni">👤</span>Профиль
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════
+     CONFIRM MODAL
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📋 Подтверждение перевода</div>
+    <div class="modal-card-preview">
+      <div class="mcp-top">
+        <div class="mcp-chip"></div>
+        <div class="mcp-logo" id="m-type">VISA</div>
+      </div>
+      <div class="mcp-num" id="m-num">•••• •••• •••• 0000</div>
+      <div class="mcp-bottom">
+        <div class="mcp-name" id="m-owner">Владелец</div>
+        <div class="mcp-bank" id="m-bank">Банк</div>
+      </div>
+    </div>
+    <div class="modal-row">
+      <span class="modal-row-key">Карта</span>
+      <span class="modal-row-val" id="m-cardname">—</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-row-key">Сумма</span>
+      <span class="modal-row-val big" id="m-amount">0 ₽</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-row-key">Дата</span>
+      <span class="modal-row-val" id="m-date">—</span>
+    </div>
+    <div class="receipt-section">
+      <div class="receipt-label">📎 Чек / скриншот <span class="req-badge">ОБЯЗАТЕЛЬНО</span></div>
+      <div class="receipt-drop" id="receipt-drop">
+        <input type="file" id="receipt-input" accept="image/*,.pdf" onchange="handleReceiptFile(this)">
+        <div class="rd-icon">📄</div>
+        <div class="rd-title">Прикрепить чек</div>
+        <div class="rd-sub">Фото, скрин или PDF · до 10 МБ</div>
+      </div>
+      <div class="receipt-preview" id="receipt-preview">
+        <div class="rp-thumb" id="rp-thumb">📄</div>
+        <div class="rp-info">
+          <div class="rp-name" id="rp-name">файл</div>
+          <div class="rp-size" id="rp-size">—</div>
+          <div class="rp-ok">✓ Чек прикреплён</div>
+        </div>
+        <div class="rp-remove" onclick="removeReceipt()" title="Удалить">✕</div>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <div class="modal-cancel" onclick="closeModal()">Отмена</div>
+      <div class="modal-confirm" onclick="confirmPay()">✓ Подтвердить</div>
+    </div>
+  </div>
+</div>
+
+<!-- Success -->
+<div class="success-overlay" id="success">
+  <div class="success-icon">✓</div>
+  <div class="success-title">Перевод оформлен!</div>
+  <div class="success-amount" id="s-amount">0 ₽</div>
+  <div class="success-sub" id="s-sub">Выполните перевод вручную по реквизитам карты</div>
+  <div class="success-back" onclick="closeSuccess()">Вернуться →</div>
+</div>
+
+
+<!-- Receipt Viewer -->
+<div class="receipt-viewer" id="receipt-viewer">
+  <div class="rv-header">
+    <div class="rv-title">📎 Чек перевода</div>
+    <div class="rv-close" onclick="closeReceiptViewer()">✕</div>
+  </div>
+  <div class="rv-body" id="rv-body"></div>
+</div>
+
+<!-- Reject reason modal -->
+<div class="reject-modal-overlay" id="reject-modal">
+  <div class="reject-sheet">
+    <div class="reject-handle"></div>
+    <div class="reject-title">❌ Причина отклонения</div>
+    <textarea class="reject-input" id="reject-reason-input" placeholder="Например: чек нечитаемый, сумма не совпадает..."></textarea>
+    <div class="reject-btns">
+      <div class="reject-cancel" onclick="closeRejectModal()">Отмена</div>
+      <div class="reject-submit" onclick="submitReject()">Отклонить</div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toast-text">✓ Готово</span>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const ADMIN_IDS = []; // Fill with your Telegram ID - will be passed from bot URL params
+const urlParams = new URLSearchParams(window.location.search);
+const IS_ADMIN = urlParams.get('admin') === '1';
+const USER_ID = tg?.initDataUnsafe?.user?.id || urlParams.get('uid') || 'demo';
+const USER_NAME = tg?.initDataUnsafe?.user?.first_name || 'Пользователь';
+const USER_USERNAME = tg?.initDataUnsafe?.user?.username ? '@' + tg.initDataUnsafe.user.username : '@username';
+
+// Storage helpers
+function loadDB() {
+  try {
+    return JSON.parse(localStorage.getItem('paybot_db')) || { cards:[], users:{}, transactions:[] };
+  } catch { return { cards:[], users:{}, transactions:[] }; }
+}
+function saveDB(db) {
+  localStorage.setItem('paybot_db', JSON.stringify(db));
+}
+
+function getUser(db) {
+  const uid = String(USER_ID);
+  if (!db.users[uid]) {
+    db.users[uid] = {
+      name: USER_NAME,
+      total_sent: 0,
+      transactions_count: 0,
+      first_seen: nowDate()
+    };
+  }
+  return db.users[uid];
+}
+
+function nowDate() {
+  const d = new Date();
+  return d.toLocaleDateString('ru-RU', {day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function nowDateTime() {
+  const d = new Date();
+  return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'})
+    + ' ' + d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+}
+function fmt(n) {
+  return Number(n).toLocaleString('ru-RU');
+}
+
+// Selected state
+let selectedCardIdx = null;
+let currentPage = 'home';
+
+// ══════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════
+const pages = ['home','send','profile','stats','admin'];
+const navMap = { home:'nav-home', send:'nav-send', profile:'nav-profile', stats:'nav-stats', admin:'nav-admin' };
+
+function goPage(name) {
+  pages.forEach(p => {
+    document.getElementById('page-'+p)?.classList.remove('active');
+    document.getElementById('nav-'+p)?.classList.remove('active');
+  });
+  document.getElementById('page-'+name)?.classList.add('active');
+  document.getElementById('nav-'+name)?.classList.add('active');
+  currentPage = name;
+  if (name === 'home') renderHome();
+  if (name === 'send') renderSend();
+  if (name === 'profile') renderProfile();
+  if (name === 'stats') renderStats();
+  if (name === 'admin') renderAdmin();
+  if (tg) tg.HapticFeedback?.impactOccurred('light');
+}
+
+// ══════════════════════════════════════
+// RENDER HOME
+// ══════════════════════════════════════
+function renderHome() {
+  const db = loadDB();
+  const user = getUser(db);
+  saveDB(db);
+
+  document.getElementById('h-total').innerHTML = fmt(user.total_sent) + ' <span class="hstat-cur">₽</span>';
+  document.getElementById('h-count').textContent = user.transactions_count;
+
+  const myTxs = db.transactions.filter(t => String(t.user_id) === String(USER_ID));
+  const avg = myTxs.length ? Math.round(user.total_sent / myTxs.length) : 0;
+  const record = myTxs.length ? Math.max(...myTxs.map(t=>t.amount)) : 0;
+
+  document.getElementById('h-avg').textContent = fmt(avg) + ' ₽';
+  document.getElementById('h-record').textContent = fmt(record) + ' ₽';
+
+  // Show recent requests on home too
+  if (!db.requests) db.requests = [];
+  const myReqs = db.requests.filter(r => String(r.user_id) === String(USER_ID));
+  const pendingCount = myReqs.filter(r => r.status === 'pending').length;
+
+  const wrap = document.getElementById('home-txs');
+  const pendingReqs = myReqs.filter(r => r.status === 'pending').reverse().slice(0,2);
+  const recentTxs = [...myTxs].reverse().slice(0,2);
+
+  let html = '';
+  if (pendingReqs.length) {
+    html += pendingReqs.map(r => `<div class="req-item ${r.status}" style="margin-bottom:8px">
+      <div class="req-top">
+        <div class="req-amount">${fmt(r.amount)} ₽</div>
+        <span class="status-badge status-${r.status}">⏳ На проверке</span>
+      </div>
+      <div class="req-card-row"><div class="req-card-dot"></div><div class="req-card-name">${r.card_name}</div></div>
+      <div class="req-date" style="margin-top:6px;font-size:11px;color:var(--muted)">📅 ${r.date}</div>
+    </div>`).join('');
+  }
+  if (recentTxs.length) {
+    html += recentTxs.map(t => txItemHTML(t)).join('');
+  }
+  if (!html) html = '<div class="empty-state">💬 Переводов пока нет.</div>';
+  wrap.innerHTML = html;
+}
+
+// ══════════════════════════════════════
+// RENDER SEND
+// ══════════════════════════════════════
+function renderSend() {
+  const db = loadDB();
+  selectedCardIdx = null;
+  document.getElementById('amount-input').value = '';
+  document.getElementById('amount-section').style.display = 'none';
+  document.getElementById('confirm-btn').classList.add('disabled');
+
+  const list = document.getElementById('cards-list');
+  if (!db.cards.length) {
+    list.innerHTML = '<div class="empty-state">💳 Карты не добавлены.<br>Обратитесь к администратору.</div>';
+    return;
+  }
+  list.innerHTML = db.cards.map((c,i) => bankCardHTML(c,i)).join('');
+}
+
+const CARD_COLORS = [
+  'linear-gradient(135deg, rgba(79,195,247,0.3), rgba(0,100,180,0.5))',
+  'linear-gradient(135deg, rgba(69,90,255,0.3), rgba(0,40,140,0.5))',
+  'linear-gradient(135deg, rgba(105,240,174,0.2), rgba(0,80,60,0.4))',
+  'linear-gradient(135deg, rgba(255,213,79,0.2), rgba(120,80,0,0.4))',
+];
+
+function bankCardHTML(c, i) {
+  const color = CARD_COLORS[i % CARD_COLORS.length];
+  return `<div class="bank-card-item" id="bci-${i}" onclick="selectCard(${i})">
+    <div class="bank-card-visual" style="background:${color}">
+      <div class="bv-chip"></div>
+      <div class="bv-logo">${c.type||'CARD'}</div>
+    </div>
+    <div class="bank-card-info">
+      <div class="bank-card-name">${c.name}</div>
+      <div class="bank-card-num">•••• ${c.number.slice(-4)}</div>
+      <div class="bank-card-bank">${c.bank||''}</div>
+    </div>
+    <div class="bank-card-check" id="bcc-${i}"></div>
+  </div>`;
+}
+
+function selectCard(idx) {
+  if (tg) tg.HapticFeedback?.selectionChanged();
+  const db = loadDB();
+  document.querySelectorAll('.bank-card-item').forEach(el => el.classList.remove('selected'));
+  document.querySelectorAll('.bank-card-check').forEach(el => el.innerHTML = '');
+  document.getElementById('bci-'+idx)?.classList.add('selected');
+  document.getElementById('bcc-'+idx).innerHTML = '✓';
+  selectedCardIdx = idx;
+  document.getElementById('amount-section').style.display = 'block';
+  document.getElementById('amount-section').scrollIntoView({behavior:'smooth',block:'nearest'});
+  checkConfirmBtn();
+}
+
+function setAmount(v) {
+  document.getElementById('amount-input').value = v;
+  checkConfirmBtn();
+}
+
+document.getElementById('amount-input').addEventListener('input', checkConfirmBtn);
+
+function checkConfirmBtn() {
+  const v = parseFloat(document.getElementById('amount-input').value);
+  const btn = document.getElementById('confirm-btn');
+  if (selectedCardIdx !== null && v > 0) {
+    btn.classList.remove('disabled');
+  } else {
+    btn.classList.add('disabled');
+  }
+}
+
+function openConfirm() {
+  const db = loadDB();
+  const card = db.cards[selectedCardIdx];
+  if (!card) return;
+  const amount = parseFloat(document.getElementById('amount-input').value);
+  if (!amount || amount <= 0) return;
+  if (tg) tg.HapticFeedback?.impactOccurred('medium');
+
+  document.getElementById('m-type').textContent = card.type || 'CARD';
+  document.getElementById('m-num').textContent = maskCardNum(card.number);
+  document.getElementById('m-owner').textContent = card.owner || '—';
+  document.getElementById('m-bank').textContent = card.bank || '—';
+  document.getElementById('m-cardname').textContent = card.name;
+  document.getElementById('m-amount').textContent = fmt(amount) + ' ₽';
+  document.getElementById('m-date').textContent = nowDateTime();
+
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  removeReceipt();
+}
+
+function maskCardNum(num) {
+  const clean = num.replace(/\s/g,'');
+  const last4 = clean.slice(-4);
+  return `•••• •••• •••• ${last4}`;
+}
+
+function confirmPay() {
+  if (!receiptDataURL) {
+    showToast('📎 Прикрепите чек или скриншот!');
+    if (tg) tg.HapticFeedback?.notificationOccurred('error');
+    setTimeout(() => { document.getElementById('receipt-drop').style.border = '2px dashed rgba(255,82,82,0.6)'; }, 10);
+    setTimeout(() => { document.getElementById('receipt-drop').style.border = ''; }, 1500);
+    return;
+  }
+  const db = loadDB();
+  const card = db.cards[selectedCardIdx];
+  const amount = parseFloat(document.getElementById('amount-input').value);
+  const user = getUser(db);
+  user.name = USER_NAME;
+
+  // Save as PENDING request — not yet a transaction
+  if (!db.requests) db.requests = [];
+  const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
+  db.requests.push({
+    id: reqId,
+    user_id: USER_ID,
+    user_name: USER_NAME,
+    card_name: card.name,
+    card_number: card.number,
+    card_bank: card.bank,
+    amount: amount,
+    date: nowDateTime(),
+    receipt: receiptDataURL,
+    receipt_name: receiptFile ? receiptFile.name : 'чек',
+    status: 'pending',
+    reject_reason: ''
+  });
+  saveDB(db);
+
+  closeModal();
+  removeReceipt();
+  if (tg) tg.HapticFeedback?.notificationOccurred('success');
+
+  document.getElementById('s-amount').textContent = fmt(amount) + ' ₽';
+  document.getElementById('s-sub').textContent = 'Заявка отправлена на проверку администратору';
+  document.getElementById('success').classList.add('show');
+}
+
+function closeSuccess() {
+  document.getElementById('success').classList.remove('show');
+  selectedCardIdx = null;
+  goPage('home');
+}
+
+// ══════════════════════════════════════
+// RENDER PROFILE
+// ══════════════════════════════════════
+function renderProfile() {
+  const db = loadDB();
+  const user = getUser(db); saveDB(db);
+  const myTxs = db.transactions.filter(t => String(t.user_id) === String(USER_ID));
+  const avg = myTxs.length ? Math.round(user.total_sent / myTxs.length) : 0;
+  const record = myTxs.length ? Math.max(...myTxs.map(t=>t.amount)) : 0;
+
+  document.getElementById('pf-name').textContent = USER_NAME;
+  document.getElementById('pf-user').textContent = USER_USERNAME;
+  document.getElementById('pf-id').textContent = 'ID: ' + USER_ID;
+  document.getElementById('pf-since').textContent = 'с ' + user.first_seen;
+  document.getElementById('pf-since2').textContent = user.first_seen;
+  document.getElementById('pf-total').textContent = fmt(user.total_sent) + ' ₽';
+  document.getElementById('pf-count').textContent = user.transactions_count;
+  document.getElementById('pf-record').textContent = fmt(record) + ' ₽';
+  document.getElementById('pf-avg').textContent = fmt(avg) + ' ₽';
+  document.getElementById('pf-record2').textContent = fmt(record) + ' ₽';
+
+  // Requests
+  const reqWrap = document.getElementById('profile-requests');
+  if (!db.requests) db.requests = [];
+  const myReqs = db.requests.filter(r => String(r.user_id) === String(USER_ID));
+  if (!myReqs.length) {
+    reqWrap.innerHTML = '<div class="empty-state" style="margin-bottom:8px">📋 Заявок пока нет.</div>';
+  } else {
+    reqWrap.innerHTML = [...myReqs].reverse().map(r => userReqHTML(r)).join('');
+  }
+
+  // Confirmed txs
+  const wrap = document.getElementById('profile-txs');
+  const empty = document.getElementById('profile-empty');
+  const recent = [...myTxs].reverse().slice(0,10);
+  if (!recent.length) {
+    empty.style.display = 'flex';
+    wrap.innerHTML = '';
+  } else {
+    empty.style.display = 'none';
+    wrap.innerHTML = recent.map(t => txItemHTML(t)).join('');
+  }
+}
+
+// ══════════════════════════════════════
+// RENDER STATS
+// ══════════════════════════════════════
+function renderStats() {
+  const db = loadDB();
+  const txs = db.transactions;
+  const total = txs.reduce((s,t)=>s+t.amount,0);
+  const count = txs.length;
+  const usersCount = Object.keys(db.users).length;
+  const avg = count ? Math.round(total/count) : 0;
+
+  document.getElementById('st-total').innerHTML = fmt(total) + ' <span>₽</span>';
+  document.getElementById('st-count').textContent = count;
+  document.getElementById('st-users').textContent = usersCount;
+  document.getElementById('st-avg').textContent = fmt(avg) + ' ₽';
+
+  // Top users
+  const sorted = Object.entries(db.users)
+    .sort((a,b) => b[1].total_sent - a[1].total_sent)
+    .slice(0,5);
+  const medals = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+  const ranks = ['r1','r2','r3','',''];
+  const topWrap = document.getElementById('top-users');
+  if (!sorted.length) {
+    topWrap.innerHTML = '<div class="empty-state">Данных пока нет.</div>';
+  } else {
+    topWrap.innerHTML = sorted.map(([ uid, u ], i) => `
+      <div class="top-user ${ranks[i]||''}">
+        <div class="tu-medal">${medals[i]}</div>
+        <div>
+          <div class="tu-name">${u.name||'Пользователь'}</div>
+          <div class="tu-id">ID: ${uid}</div>
+        </div>
+        <div class="tu-amount">${fmt(u.total_sent)} ₽</div>
+      </div>`).join('');
+  }
+
+  // All txs
+  const allWrap = document.getElementById('all-txs');
+  const recent = [...txs].reverse().slice(0,20);
+  if (!recent.length) {
+    allWrap.innerHTML = '<div class="empty-state">Переводов пока нет.</div>';
+  } else {
+    allWrap.innerHTML = recent.map(t => txItemFull(t)).join('');
+  }
+}
+
+// ══════════════════════════════════════
+// RENDER ADMIN
+// ══════════════════════════════════════
+let currentAdminTab = 'requests';
+
+function switchAdminTab(tab) {
+  currentAdminTab = tab;
+  document.getElementById('admin-tab-requests').style.display = tab === 'requests' ? 'block' : 'none';
+  document.getElementById('admin-tab-cards').style.display = tab === 'cards' ? 'block' : 'none';
+  document.getElementById('atab-requests').classList.toggle('active', tab === 'requests');
+  document.getElementById('atab-cards').classList.toggle('active', tab === 'cards');
+}
+
+function renderAdmin() {
+  const db = loadDB();
+  if (!db.requests) db.requests = [];
+
+  // Pending badge
+  const pending = db.requests.filter(r => r.status === 'pending');
+  const badge = document.getElementById('pending-badge');
+  if (pending.length > 0) {
+    badge.textContent = pending.length;
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  // Render requests
+  const reqWrap = document.getElementById('admin-requests');
+  if (!db.requests.length) {
+    reqWrap.innerHTML = '<div class="empty-state">📋 Заявок пока нет.</div>';
+  } else {
+    const sorted = [...db.requests].reverse();
+    reqWrap.innerHTML = sorted.map(r => adminReqHTML(r)).join('');
+  }
+
+  // Render cards
+  const wrap = document.getElementById('admin-cards');
+  if (!db.cards.length) {
+    wrap.innerHTML = '<div class="empty-state">💳 Карт пока нет. Добавьте выше.</div>';
+  } else {
+    wrap.innerHTML = db.cards.map((c,i) => adminCardHTML(c,i)).join('');
+  }
+}
+
+function adminReqHTML(r) {
+  const txId = r.id || (r.date + '_' + r.amount);
+  if (r.receipt) _receiptCache[txId] = { data: r.receipt, name: r.receipt_name || 'чек' };
+  const receiptBtn = r.receipt
+    ? `<span class="req-receipt-btn" onclick="viewTxReceipt('${txId}')">📎 Чек</span>` : '';
+
+  const statusLabels = { pending: '⏳ Ожидает', approved: '✅ Принят', rejected: '❌ Отклонён' };
+  const statusLabel = statusLabels[r.status] || r.status;
+
+  let actionsHTML = '';
+  if (r.status === 'pending') {
+    actionsHTML = `<div class="ari-actions">
+      <button class="ari-btn ari-approve" onclick="approveRequest('${r.id}')">✅ Принять</button>
+      <button class="ari-btn ari-reject"  onclick="openRejectModal('${r.id}')">❌ Отклонить</button>
+    </div>`;
+  } else {
+    const cls = r.status === 'approved' ? 'approved' : 'rejected';
+    actionsHTML = `<div class="ari-done-label ${cls}">${statusLabel}</div>`;
+  }
+
+  let rejectReasonHTML = '';
+  if (r.status === 'rejected' && r.reject_reason) {
+    rejectReasonHTML = `<div style="padding:0 16px 10px"><div class="req-reject-reason">💬 ${r.reject_reason}</div></div>`;
+  }
+
+  return `<div class="admin-req-item ${r.status}">
+    <div class="ari-head">
+      <div>
+        <div class="ari-user">👤 ${r.user_name}</div>
+        <div class="ari-uid">ID: ${r.user_id}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="ari-amount">${fmt(r.amount)} ₽</div>
+        <div style="margin-top:4px"><span class="status-badge status-${r.status}">${statusLabel}</span></div>
+      </div>
+    </div>
+    <div class="ari-card">💳 <strong>${r.card_name}</strong> &nbsp;•••• ${r.card_number?.slice(-4)||'????'} &nbsp;·&nbsp; ${r.card_bank||''}</div>
+    <div class="ari-date">📅 ${r.date} &nbsp; ${receiptBtn}</div>
+    ${rejectReasonHTML}
+    ${actionsHTML}
+  </div>`;
+}
+
+function adminCardHTML(c, i) {
+  const color = CARD_COLORS[i % CARD_COLORS.length];
+  return `<div class="admin-card-item">
+    <div class="aci-visual" style="background:${color}">
+      <div class="bv-chip"></div>
+      <div class="bv-logo" style="font-family:'Unbounded',sans-serif;font-size:7px;font-weight:700;color:rgba(255,255,255,0.7);text-align:right">${c.type||''}</div>
+    </div>
+    <div class="aci-info">
+      <div class="aci-name">${c.name}</div>
+      <div class="aci-num">•••• ${c.number.slice(-4)}</div>
+      <div class="aci-bank">${c.bank||''} · ${c.owner||''}</div>
+    </div>
+    <div class="aci-btns">
+      <div class="aci-btn del" onclick="deleteCard(${i})" title="Удалить">🗑</div>
+    </div>
+  </div>`;
+}
+
+function addCard() {
+  const name = document.getElementById('f-name').value.trim();
+  const num  = document.getElementById('f-num').value.trim();
+  const bank = document.getElementById('f-bank').value.trim();
+  const type = document.getElementById('f-type').value.trim();
+  const owner= document.getElementById('f-owner').value.trim();
+
+  if (!name || !num) { showToast('❌ Введите название и номер'); return; }
+
+  const db = loadDB();
+  db.cards.push({ name, number: num, bank, type, owner });
+  saveDB(db);
+
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-num').value = '';
+  document.getElementById('f-bank').value = '';
+  document.getElementById('f-type').value = '';
+  document.getElementById('f-owner').value = '';
+
+  renderAdmin();
+  showToast('✅ Карта добавлена!');
+  if (tg) tg.HapticFeedback?.notificationOccurred('success');
+}
+
+function deleteCard(idx) {
+  if (!confirm('Удалить карту?')) return;
+  const db = loadDB();
+  db.cards.splice(idx, 1);
+  saveDB(db);
+  renderAdmin();
+  showToast('🗑 Карта удалена');
+  if (tg) tg.HapticFeedback?.impactOccurred('medium');
+}
+
+// ══════════════════════════════════════
+// TX HTML HELPERS
+// ══════════════════════════════════════
+const _receiptCache = {};
+
+function txItemHTML(t) {
+  const txId = t.date + '_' + t.amount;
+  if (t.receipt) _receiptCache[txId] = { data: t.receipt, name: t.receipt_name || 'чек' };
+  const receiptBtn = t.receipt ? `<div class="tx-receipt-btn" onclick="viewTxReceipt('${txId}')">📎 Чек</div>` : '';
+  return `<div class="tx-item">
+    <div class="tx-ico">💸</div>
+    <div class="tx-info">
+      <div class="tx-card-n">${t.card_name} · •••• ${t.card_number?.slice(-4)||'????'}</div>
+      <div class="tx-date">${t.date}</div>
+      ${receiptBtn}
+    </div>
+    <div class="tx-amt">+${fmt(t.amount)} ₽</div>
+  </div>`;
+}
+
+function db_txId(t) { return t.date + t.amount; }
+
+function viewTxReceipt(txId) {
+  const r = _receiptCache[txId];
+  if (r) openReceiptViewer(r.data, r.name);
+}
+
+function txItemFull(t) {
+  const txId = t.date + '_' + t.amount;
+  if (t.receipt) _receiptCache[txId] = { data: t.receipt, name: t.receipt_name || 'чек' };
+  const receiptBtn = t.receipt ? `<div class="tx-receipt-btn" onclick="viewTxReceipt('${txId}')">📎 Чек</div>` : '';
+  return `<div class="tx-item">
+    <div class="tx-ico">💸</div>
+    <div class="tx-info">
+      <div class="tx-card-n">${t.card_name}</div>
+      <div class="tx-user-n">👤 ${t.user_name}</div>
+      <div class="tx-date">${t.date}</div>
+      ${receiptBtn}
+    </div>
+    <div class="tx-amt">+${fmt(t.amount)} ₽</div>
+  </div>`;
+}
+
+
+// ══════════════════════════════════════
+// REQUEST APPROVE / REJECT
+// ══════════════════════════════════════
+let rejectTargetId = null;
+
+function approveRequest(reqId) {
+  const db = loadDB();
+  if (!db.requests) db.requests = [];
+  const req = db.requests.find(r => r.id === reqId);
+  if (!req || req.status !== 'pending') return;
+
+  req.status = 'approved';
+
+  // Now credit stats to user
+  const uid = String(req.user_id);
+  if (!db.users[uid]) db.users[uid] = { name: req.user_name, total_sent: 0, transactions_count: 0, first_seen: nowDate() };
+  db.users[uid].total_sent += req.amount;
+  db.users[uid].transactions_count += 1;
+
+  // Also push to transactions list
+  if (!db.transactions) db.transactions = [];
+  db.transactions.push({
+    user_id: req.user_id,
+    user_name: req.user_name,
+    card_name: req.card_name,
+    card_number: req.card_number,
+    card_bank: req.card_bank,
+    amount: req.amount,
+    date: req.date,
+    receipt: req.receipt,
+    receipt_name: req.receipt_name,
+    approved_at: nowDateTime()
+  });
+
+  saveDB(db);
+  renderAdmin();
+  showToast('✅ Заявка принята!');
+  if (tg) tg.HapticFeedback?.notificationOccurred('success');
+}
+
+function openRejectModal(reqId) {
+  rejectTargetId = reqId;
+  document.getElementById('reject-reason-input').value = '';
+  document.getElementById('reject-modal').classList.add('show');
+}
+
+function closeRejectModal() {
+  document.getElementById('reject-modal').classList.remove('show');
+  rejectTargetId = null;
+}
+
+function submitReject() {
+  const reason = document.getElementById('reject-reason-input').value.trim();
+  if (!reason) { showToast('❌ Укажите причину'); return; }
+  const db = loadDB();
+  if (!db.requests) db.requests = [];
+  const req = db.requests.find(r => r.id === rejectTargetId);
+  if (!req) return;
+
+  req.status = 'rejected';
+  req.reject_reason = reason;
+  saveDB(db);
+
+  closeRejectModal();
+  renderAdmin();
+  showToast('❌ Заявка отклонена');
+  if (tg) tg.HapticFeedback?.notificationOccurred('warning');
+}
+
+function userReqHTML(r) {
+  const txId = r.id || (r.date + '_' + r.amount);
+  if (r.receipt) _receiptCache[txId] = { data: r.receipt, name: r.receipt_name || 'чек' };
+  const receiptBtn = r.receipt
+    ? `<span class="req-receipt-btn" onclick="viewTxReceipt('${txId}')">📎 Чек</span>` : '';
+  const statusLabels = { pending: '⏳ На проверке', approved: '✅ Принят', rejected: '❌ Отклонён' };
+  const rejReason = (r.status === 'rejected' && r.reject_reason)
+    ? `<div class="req-reject-reason">💬 ${r.reject_reason}</div>` : '';
+
+  return `<div class="req-item ${r.status}">
+    <div class="req-top">
+      <div class="req-amount">${fmt(r.amount)} ₽</div>
+      <span class="status-badge status-${r.status}">${statusLabels[r.status]||r.status}</span>
+    </div>
+    <div class="req-card-row">
+      <div class="req-card-dot"></div>
+      <div>
+        <div class="req-card-name">${r.card_name}</div>
+        <div class="req-card-num">•••• ${r.card_number?.slice(-4)||'????'} · ${r.card_bank||''}</div>
+      </div>
+    </div>
+    <div class="req-meta">
+      <div class="req-date">📅 ${r.date}</div>
+      ${receiptBtn}
+    </div>
+    ${rejReason}
+  </div>`;
+}
+
+// ══════════════════════════════════════
+// COLLAPSE TOGGLE
+// ══════════════════════════════════════
+function toggleCollapse() {
+  const btn = document.getElementById('add-collapse');
+  const form = document.getElementById('add-form-wrap');
+  const open = btn.classList.toggle('open');
+  form.style.display = open ? 'block' : 'none';
+}
+
+// ══════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = msg;
+  toast.classList.add('show');
+  setTimeout(()=> toast.classList.remove('show'), 2500);
+}
+
+// ══════════════════════════════════════
+// ADMIN NAV (if admin mode)
+// ══════════════════════════════════════
+function initNav() {
+  const navInner = document.querySelector('.nav-inner');
+  if (IS_ADMIN) {
+    navInner.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+    navInner.innerHTML += `<button class="nav-btn" onclick="goPage('stats')" id="nav-stats"><span class="ni">📊</span>Стата</button>`;
+    // Move admin btn into nav
+    navInner.innerHTML += `<button class="nav-btn" onclick="goPage('admin')" id="nav-admin"><span class="ni">⚙️</span>Админ</button>`;
+    navInner.style.gridTemplateColumns = '1fr 1fr 1fr 1fr 1fr';
+  } else {
+    // Add stats tab for everyone
+    navInner.innerHTML += `<button class="nav-btn" onclick="goPage('stats')" id="nav-stats"><span class="ni">📊</span>Стата</button>`;
+    navInner.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+  }
+}
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+initNav();
+renderHome();
+
+// Add demo cards if none exist (for preview)
+const _db = loadDB();
+if (!_db.cards.length && urlParams.get('demo') === '1') {
+  _db.cards = [
+    { name: 'Основная', number: '4276123456789012', bank: 'Сбербанк', type: 'VISA', owner: 'Иван Иванов' },
+    { name: 'Резервная', number: '2202987654321098', bank: 'Тинькофф', type: 'MIR', owner: 'Иван Иванов' },
+  ];
+  saveDB(_db);
+  renderHome();
+}
+
+// ══════════════════════════════════════
+// RECEIPT HANDLING
+// ══════════════════════════════════════
+let receiptFile = null;
+let receiptDataURL = null;
+
+function handleReceiptFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { showToast('❌ Файл больше 10 МБ'); return; }
+
+  receiptFile = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    receiptDataURL = e.target.result;
+    document.getElementById('receipt-drop').style.display = 'none';
+    const preview = document.getElementById('receipt-preview');
+    preview.classList.add('visible');
+    document.getElementById('rp-name').textContent = file.name;
+    document.getElementById('rp-size').textContent = formatBytes(file.size);
+    const thumb = document.getElementById('rp-thumb');
+    if (file.type.startsWith('image/')) {
+      thumb.innerHTML = `<img src="${e.target.result}" alt="чек">`;
+    } else {
+      thumb.innerHTML = '📄';
+    }
+    if (tg) tg.HapticFeedback?.notificationOccurred('success');
+    showToast('✅ Чек прикреплён!');
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeReceipt() {
+  receiptFile = null;
+  receiptDataURL = null;
+  document.getElementById('receipt-input').value = '';
+  document.getElementById('receipt-drop').style.display = 'block';
+  document.getElementById('receipt-preview').classList.remove('visible');
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' Б';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' КБ';
+  return (bytes/(1024*1024)).toFixed(1) + ' МБ';
+}
+
+// Drag and drop
+const dropZone = document.getElementById('receipt-drop');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('receipt-input').files = dt.files;
+    handleReceiptFile(document.getElementById('receipt-input'));
+  }
+});
+
+function openReceiptViewer(dataURL, fileName) {
+  const body = document.getElementById('rv-body');
+  if (!dataURL) return;
+  if (dataURL.startsWith('data:image')) {
+    body.innerHTML = `<img src="${dataURL}" alt="${fileName}">`;
+  } else {
+    body.innerHTML = `<div class="rv-pdf-info">
+      <div class="pdf-icon">📄</div>
+      <div class="pdf-name">${fileName}</div>
+      <div class="pdf-note">PDF-файл</div>
+      <a class="rv-dl-btn" href="${dataURL}" download="${fileName}">⬇ Скачать PDF</a>
+    </div>`;
+  }
+  document.getElementById('receipt-viewer').classList.add('show');
+}
+
+function closeReceiptViewer() {
+  document.getElementById('receipt-viewer').classList.remove('show');
+}
+
+</script>
+</body>
+</html>
